@@ -178,7 +178,7 @@ impl Timelog {
 
     #[cfg(test)]
     pub fn get_all(&self) -> impl Iterator<Item = &Entry> {
-        return self.entries.iter();
+        self.entries.iter()
     }
 
     pub fn get_time_range(&self, begin: NaiveDateTime, end: NaiveDateTime) -> &[Entry] {
@@ -272,7 +272,7 @@ mod tests {
     use chrono::Duration;
     use pretty_assertions::assert_eq;
 
-    const TWO_DAYS: &'static str = "
+    const TWO_DAYS: &str = "
 2022-06-09 06:02: arrived
 2022-06-09 06:27: email
 2022-06-09 06:32: **tea
@@ -286,7 +286,7 @@ mod tests {
 2022-06-10 16:00: customer joe: support
 ";
 
-    const TWO_WEEKS: &'static str = "
+    const TWO_WEEKS: &str = "
 2022-06-01 06:00: arrived
 2022-06-01 07:00: workw1
 2022-06-01 07:10: ** tea
