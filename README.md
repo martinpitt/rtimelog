@@ -10,7 +10,7 @@ and I don't use many gtimelog features myself. If you need one, please feel
 free to send a PR, or file an issue.
 
 ```
-Work done today:
+Work done today [grouped]:
 10 h 45 min: day of learning: time logger in Rust
  3 h 44 min: **
  0 h 18 min: team meeting
@@ -42,6 +42,15 @@ You can switch between per-day and per-week mode with `:d` and `:w`
 respectively. You can also append an additional number to show activities in
 the last n days/weeks -- for example, if you compile your weekly report on a
 Wednesday, use `:d7` to show activities since Thursday last week.
+
+You can switch how activities are grouped with `:g<mode>`:
+
+ - `grouped` (default): entries with the same description
+ - `chronological`: every entry separately, with its time period
+ - `project`: entries with the same description up to the first `: `
+   (all slack activities are grouped into a single `**`)
+
+A unique prefix of the mode is enough, like `:gp`.
 
 Type `:q` to end the program.
 

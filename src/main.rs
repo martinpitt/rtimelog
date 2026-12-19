@@ -47,42 +47,45 @@ fn get_input(rl: &mut DefaultEditor) -> Result<String, ReadlineError> {
 fn show_help() {
     println!(
         "
-:w      - switch to weekly mode
-:w<num> - last <num> weeks
-:d      - switch to daily mode
-:d<num> - last <num> days
-:q      - quit
-:h      - show this help
-:e      - open timelog.txt in $EDITOR
-^r      - history search (like in bash) through currently shown activities
+:w       - switch to weekly mode
+:w<num>  - last <num> weeks
+:d       - switch to daily mode
+:d<num>  - last <num> days
+:g<mode> - group activities: chronological, grouped (default), or project
+           (part before the first \": \"); a unique prefix like \":gp\" is enough
+:q       - quit
+:h       - show this help
+:e       - open timelog.txt in $EDITOR
+^r       - history search (like in bash) through currently shown activities
 
 Any other input is the description of a task that you just finished."
     );
 }
 
-fn show(timelog: &Timelog, mode: &TimeMode, rl_editor: &mut DefaultEditor) {
+fn show(timelog: &Timelog, mode: &TimeMode, grouping: Grouping, rl_editor: &mut DefaultEditor) {
     clear_screen();
     let today = Local::now().date_naive();
-    let entries = match mode {
-        TimeMode::Day(n) => {
-            if *n == 1 {
-                println!("Work done today {}:", timelog.get_today_as_string());
-            } else {
-                println!("Work done in the last {n} days:");
-            }
-            timelog.get_n_days(&today, *n)
-        }
-        TimeMode::Week(n) => {
-            if *n == 1 {
-                println!("Work done this week {}:", timelog.get_this_week_as_string());
-            } else {
-                println!("Work done in the last {n} weeks:");
-            }
-            timelog.get_n_weeks(&today, *n)
-        }
+    let (period, entries) = match mode {
+        TimeMode::Day(1) => (
+            format!("today {}", timelog.get_today_as_string()),
+            timelog.get_n_days(&today, 1),
+        ),
+        TimeMode::Day(n) => (
+            format!("in the last {n} days"),
+            timelog.get_n_days(&today, *n),
+        ),
+        TimeMode::Week(1) => (
+            format!("this week {}", timelog.get_this_week_as_string()),
+            timelog.get_n_weeks(&today, 1),
+        ),
+        TimeMode::Week(n) => (
+            format!("in the last {n} weeks"),
+            timelog.get_n_weeks(&today, *n),
+        ),
     };
+    println!("Work done {period} [{grouping}]:");
 
-    let a = Activities::new_from_entries(entries, Grouping::Grouped);
+    let a = Activities::new_from_entries(entries, grouping);
     println!("{a}");
 
     rl_editor.clear_history().unwrap();
@@ -153,11 +156,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut timelog = load_timelog(&mut readline)?;
     let mut running = true;
     let mut time_mode = TimeMode::Day(1);
+    let mut grouping = Grouping::Grouped;
     let mut do_show = true;
 
     while running {
         if do_show {
-            show(&timelog, &time_mode, &mut readline);
+            show(&timelog, &time_mode, grouping, &mut readline);
         }
         do_show = true;
         show_prompt(&timelog)?;
@@ -174,6 +178,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 timelog = load_timelog(&mut readline)?;
             }
             Command::SwitchMode(m) => time_mode = m,
+            Command::SwitchGrouping(g) => grouping = g,
             Command::Add(a) => {
                 timelog.add(a);
                 timelog.save()?;

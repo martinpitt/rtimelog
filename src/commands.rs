@@ -17,6 +17,8 @@ use std::fmt;
 
 use strum::VariantArray;
 
+use crate::activity::Grouping;
+
 /**
  * Parse input as the name of an enum variant, or a unique prefix of one
  *
@@ -71,6 +73,7 @@ pub enum Command {
     Help,
     Edit,
     SwitchMode(TimeMode),
+    SwitchGrouping(Grouping),
     Add(String),
     Error(String),
 }
@@ -98,6 +101,9 @@ impl Command {
                             Ok(week) => Command::SwitchMode(TimeMode::Week(week)),
                             Err(_) => Command::Error("Invalid week number".to_string()),
                         }
+                    } else if let Some(arg) = input.strip_prefix(":g") {
+                        parse_choice(arg, "grouping")
+                            .map_or_else(Command::Error, Command::SwitchGrouping)
                     } else {
                         Command::Error("Unknown command".to_string())
                     }
@@ -183,6 +189,18 @@ mod tests {
             Command::SwitchMode(TimeMode::Day(7))
         );
         assert_eq!(
+            Command::parse(":gchronological".to_string()),
+            Command::SwitchGrouping(Grouping::Chronological)
+        );
+        assert_eq!(
+            Command::parse(":gg".to_string()),
+            Command::SwitchGrouping(Grouping::Grouped)
+        );
+        assert_eq!(
+            Command::parse(":gpro".to_string()),
+            Command::SwitchGrouping(Grouping::Project)
+        );
+        assert_eq!(
             Command::parse("foo".to_string()),
             Command::Add("foo".to_string())
         );
@@ -204,6 +222,26 @@ mod tests {
         assert_eq!(
             Command::parse(":w ".to_string()),
             Command::Error("Invalid week number".to_string())
+        );
+        // invalid grouping args
+        assert_eq!(
+            Command::parse(":g".to_string()),
+            Command::Error(
+                "Missing grouping, choose one of: chronological, grouped, project".to_string()
+            )
+        );
+        assert_eq!(
+            Command::parse(":gx".to_string()),
+            Command::Error(
+                "Unknown grouping 'x', choose one of: chronological, grouped, project".to_string()
+            )
+        );
+        // no space, like :d<num>
+        assert_eq!(
+            Command::parse(":g p".to_string()),
+            Command::Error(
+                "Unknown grouping ' p', choose one of: chronological, grouped, project".to_string()
+            )
         );
     }
 }

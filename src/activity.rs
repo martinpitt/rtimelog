@@ -24,7 +24,8 @@ use crate::store::Entry;
 /**
  * Grouping: How Activities combines Entrys
  */
-#[derive(PartialEq, Debug, Clone, Copy)]
+#[derive(PartialEq, Debug, Clone, Copy, strum::VariantArray, strum::Display)]
+#[strum(serialize_all = "lowercase")]
 pub enum Grouping {
     // every Entry separately, with its time period
     Chronological,
