@@ -236,15 +236,14 @@ impl Timelog {
     pub fn get_week_as_string(day: &NaiveDate) -> String {
         let week_begin = *day - Duration::days(day.weekday().num_days_from_monday().into());
         let week_end = week_begin + Duration::days(6);
-        let this_week = if week_begin.month() == day.month() {
-            format!(
-                "{} {}-{}",
-                day.format("%B"),
-                week_begin.day(),
-                week_end.day()
-            )
+        let this_week = if week_begin.month() == week_end.month() {
+            format!("{}-{}", week_begin.format("%B %-d"), week_end.day())
         } else {
-            format!("{}-{}", week_begin.format("%B %e"), week_end.day())
+            format!(
+                "{}-{}",
+                week_begin.format("%B %-d"),
+                week_end.format("%B %-d")
+            )
         };
         // ISO year and week, like the Monday to Sunday range of get_n_weeks()
         format!("{} ({})", day.format("%G, week %-V"), this_week)
@@ -494,6 +493,21 @@ mod tests {
         assert_eq!(
             Timelog::get_day_as_string(&day(2027, 1, 3)),
             "Sunday, 2027-01-03 (week 53)"
+        );
+        for d in [day(2026, 12, 28), day(2026, 12, 31), day(2027, 1, 3)] {
+            assert_eq!(
+                Timelog::get_week_as_string(&d),
+                "2026, week 53 (December 28-January 3)"
+            );
+        }
+        // week across a month boundary, with single digit days
+        assert_eq!(
+            Timelog::get_week_as_string(&day(2026, 7, 1)),
+            "2026, week 27 (June 29-July 5)"
+        );
+        assert_eq!(
+            Timelog::get_week_as_string(&day(2026, 3, 4)),
+            "2026, week 10 (March 2-8)"
         );
         assert_eq!(
             Timelog::get_day_as_string(&day(2027, 1, 4)),
