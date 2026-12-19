@@ -11,7 +11,7 @@ edition = "2021"
 name = "rtimelog"
 
 [dependencies]
-chrono = "0"
+chrono = "0.4.32"
 dirs = ">= 4, < 8"
 rustyline = ">= 11, < 20"
 
