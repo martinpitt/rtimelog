@@ -113,16 +113,13 @@ fn show_prompt(timelog: &Timelog) -> Result<(), io::Error> {
     Ok(())
 }
 
-// return the default editor on linux
-#[cfg(target_os = "linux")]
+// return the default editor if $EDITOR is not set
 fn default_editor() -> &'static str {
-    "vi"
-}
-
-// return the default editor on windows
-#[cfg(target_os = "windows")]
-fn default_editor() -> &'static str {
-    "start"
+    if cfg!(windows) {
+        "start"
+    } else {
+        "vi"
+    }
 }
 
 fn run_editor(fname: &PathBuf) {

@@ -66,6 +66,8 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+          # keep our zip archives, they would get extracted otherwise
+          skip-decompress: true
       - name: Upload to release
         working-directory: dist
         env:
