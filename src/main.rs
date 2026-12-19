@@ -130,7 +130,7 @@ fn run_editor(fname: &PathBuf) {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let mut timelog = Timelog::new_from_default_file();
+    let mut timelog = Timelog::new_from_default_file()?;
     let mut running = true;
     let mut time_mode = TimeMode::Day(1);
     let mut readline = DefaultEditor::new()?;
@@ -152,7 +152,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
             Command::Edit => {
                 run_editor(&timelog.filename.unwrap());
-                timelog = Timelog::new_from_default_file();
+                timelog = Timelog::new_from_default_file()?;
             }
             Command::SwitchMode(m) => time_mode = m,
             Command::Add(a) => {

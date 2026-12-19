@@ -44,6 +44,24 @@ impl fmt::Display for Entry {
 }
 
 /**
+ * Timelog file with an entry that is earlier than its predecessor
+ */
+#[derive(Debug, PartialEq, Eq)]
+pub struct OutOfOrderError {
+    // 1-based
+    pub line_no: usize,
+    pub line: String,
+}
+
+impl fmt::Display for OutOfOrderError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "line {} goes back in time: {}", self.line_no, self.line)
+    }
+}
+
+impl std::error::Error for OutOfOrderError {}
+
+/**
  * Collection of all entries
  */
 
@@ -54,21 +72,21 @@ pub struct Timelog {
 }
 
 impl Timelog {
-    pub fn new_from_default_file() -> Timelog {
+    pub fn new_from_default_file() -> Result<Timelog, OutOfOrderError> {
         Timelog::new_from_file(&Timelog::get_default_file())
     }
 
-    pub fn new_from_file(path: &PathBuf) -> Timelog {
-        Timelog {
-            entries: Timelog::parse(&Timelog::read(path)),
+    pub fn new_from_file(path: &PathBuf) -> Result<Timelog, OutOfOrderError> {
+        Ok(Timelog {
+            entries: Timelog::parse(&Timelog::read(path))?,
             filename: Some(path.clone()),
-        }
+        })
     }
 
     #[cfg(test)]
     pub fn new_from_string(contents: &str) -> Timelog {
         Timelog {
-            entries: Timelog::parse(contents),
+            entries: Timelog::parse(contents).unwrap(),
             filename: None,
         }
     }
@@ -110,21 +128,24 @@ impl Timelog {
         }
     }
 
-    fn parse(raw: &str) -> Vec<Entry> {
+    fn parse(raw: &str) -> Result<Vec<Entry>, OutOfOrderError> {
         let mut entries = Vec::new();
         let mut prev: Option<NaiveDateTime> = None;
 
-        for line in raw.lines() {
+        for (i, line) in raw.lines().enumerate() {
             if let Some(e) = Timelog::parse_line(line) {
                 // require a monotonously increasing file
                 if prev.is_some() && e.stop < prev.unwrap() {
-                    panic!("line {line} goes back in time");
+                    return Err(OutOfOrderError {
+                        line_no: i + 1,
+                        line: line.trim().to_string(),
+                    });
                 }
                 prev = Some(e.stop);
                 entries.push(e);
             }
         }
-        entries
+        Ok(entries)
     }
 
     fn parse_line(line: &str) -> Option<Entry> {
@@ -334,10 +355,10 @@ mod tests {
 
     #[test]
     fn test_parse_valid() {
-        let entries = Timelog::parse("");
+        let entries = Timelog::parse("").unwrap();
         assert_eq!(entries.len(), 0);
 
-        let entries = Timelog::parse(TWO_DAYS);
+        let entries = Timelog::parse(TWO_DAYS).unwrap();
         assert_eq!(entries.len(), 10);
         assert_eq!(&format!("{}", entries[0]), "2022-06-09 06:02: arrived");
         assert_eq!(
@@ -347,14 +368,19 @@ mod tests {
     }
 
     #[test]
-    #[should_panic]
     fn test_parse_out_of_order() {
-        Timelog::parse(
-            "
+        assert_eq!(
+            Timelog::parse(
+                "
 2022-06-09 06:02: arrived
 2022-06-09 06:10: ** tea
 2022-06-08 07:32: huh, previous day
 ",
+            ),
+            Err(OutOfOrderError {
+                line_no: 4,
+                line: "2022-06-08 07:32: huh, previous day".to_string()
+            })
         );
     }
 
@@ -363,7 +389,7 @@ mod tests {
         let tl = Timelog::new_from_string("");
         assert_eq!(tl.get_all().next(), None);
 
-        let tl = Timelog::new_from_file(&PathBuf::from("/nonexisting"));
+        let tl = Timelog::new_from_file(&PathBuf::from("/nonexisting")).unwrap();
         assert_eq!(tl.get_all().next(), None);
 
         let tl = Timelog::new_from_string(TWO_DAYS);
