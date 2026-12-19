@@ -123,9 +123,9 @@ fn default_editor() -> &'static str {
 
 fn run_editor(fname: &PathBuf) {
     let editor = env::var("EDITOR").unwrap_or_else(|_| default_editor().to_string());
-    println!("Running {}", &editor);
+    println!("Running {}", editor);
     if let Err(e) = process::Command::new(&editor).arg(fname).status() {
-        println!("Failed to run {} on {:?}: {:?}", &editor, fname, e);
+        println!("Failed to run {} on {:?}: {:?}", editor, fname, e);
     }
 }
 
