@@ -129,11 +129,29 @@ fn run_editor(fname: &PathBuf) {
     }
 }
 
+// Load the default timelog file; if it is invalid, let the user fix it in the editor until it is
+fn load_timelog(rl: &mut DefaultEditor) -> Result<Timelog, ReadlineError> {
+    let path = Timelog::get_default_file();
+    loop {
+        match Timelog::new_from_file(&path) {
+            Ok(timelog) => return Ok(timelog),
+            Err(e) => {
+                println!("Error in {}: {e}", path.display());
+                match rl.readline("Press Enter to fix it in the editor, ^C to quit") {
+                    Ok(_) => run_editor(&path),
+                    Err(ReadlineError::Interrupted | ReadlineError::Eof) => process::exit(1),
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+    }
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
-    let mut timelog = Timelog::new_from_default_file()?;
+    let mut readline = DefaultEditor::new()?;
+    let mut timelog = load_timelog(&mut readline)?;
     let mut running = true;
     let mut time_mode = TimeMode::Day(1);
-    let mut readline = DefaultEditor::new()?;
     let mut do_show = true;
 
     while running {
@@ -152,7 +170,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
             Command::Edit => {
                 run_editor(&timelog.filename.unwrap());
-                timelog = Timelog::new_from_default_file()?;
+                timelog = load_timelog(&mut readline)?;
             }
             Command::SwitchMode(m) => time_mode = m,
             Command::Add(a) => {

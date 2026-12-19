@@ -72,10 +72,6 @@ pub struct Timelog {
 }
 
 impl Timelog {
-    pub fn new_from_default_file() -> Result<Timelog, OutOfOrderError> {
-        Timelog::new_from_file(&Timelog::get_default_file())
-    }
-
     pub fn new_from_file(path: &PathBuf) -> Result<Timelog, OutOfOrderError> {
         Ok(Timelog {
             entries: Timelog::parse(&Timelog::read(path))?,
