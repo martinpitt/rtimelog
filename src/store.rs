@@ -24,7 +24,7 @@ use std::fs::{self, File};
 use std::io::{self, prelude::*};
 use std::path::PathBuf;
 
-use chrono::{prelude::*, Duration, Local, NaiveDate, NaiveDateTime, Weekday};
+use chrono::{prelude::*, Duration, Local, NaiveDate, NaiveDateTime};
 
 /**
  * Single timelog entry
@@ -225,9 +225,9 @@ impl Timelog {
 
     // get entries for n most recent weeks including week of given day
     pub fn get_n_weeks(&self, day: &NaiveDate, n: u32) -> &[Entry] {
-        let week_of_day = day.iso_week().week();
-        let eow = NaiveDate::from_isoywd_opt(day.year(), week_of_day + 1, Weekday::Mon)
-            .unwrap()
+        // Monday of the following week
+        let days_to_eow = 7 - day.weekday().num_days_from_monday();
+        let eow = (*day + Duration::days(days_to_eow.into()))
             .and_hms_opt(0, 0, 0)
             .unwrap();
         self.get_time_range(eow - Duration::weeks(n as i64), eow)
@@ -470,6 +470,45 @@ mod tests {
         assert_eq!(entries_w2_2.len(), 13);
         assert_eq!(entries_w2_2[0..6], entries_w1_1[..]);
         assert_eq!(entries_w2_2[6..], entries_w2_1[..]);
+    }
+
+    #[test]
+    fn test_get_n_weeks_year_end() {
+        // 2022 has 52 ISO weeks, 2026 has 53; ISO week 2026-W53 is Mon 2026-12-28 to Sun 2027-01-03
+        let tl = Timelog::new_from_string(
+            "
+2022-12-31 07:00: arrived
+2022-12-31 08:00: w2022-52
+2026-12-27 07:00: arrived
+2026-12-27 08:00: w2026-52
+2026-12-28 07:00: arrived
+2026-12-28 08:00: w2026-53 first
+2027-01-03 07:00: arrived
+2027-01-03 08:00: w2026-53 last
+2027-01-04 07:00: arrived
+2027-01-04 08:00: w2027-01
+",
+        );
+        let tasks = |y, m, d, n| -> Vec<&str> {
+            tl.get_n_weeks(&NaiveDate::from_ymd_opt(y, m, d).unwrap(), n)
+                .iter()
+                .map(|e| e.task.as_str())
+                .filter(|t| *t != "arrived")
+                .collect()
+        };
+
+        assert_eq!(tasks(2022, 12, 31, 1), ["w2022-52"]);
+        assert_eq!(tasks(2026, 12, 27, 1), ["w2026-52"]);
+        let w53 = ["w2026-53 first", "w2026-53 last"];
+        // first, middle, and last day of the week
+        assert_eq!(tasks(2026, 12, 28, 1), w53);
+        assert_eq!(tasks(2027, 1, 1, 1), w53);
+        assert_eq!(tasks(2027, 1, 3, 1), w53);
+        assert_eq!(tasks(2027, 1, 4, 1), ["w2027-01"]);
+        assert_eq!(
+            tasks(2027, 1, 4, 3),
+            ["w2026-52", "w2026-53 first", "w2026-53 last", "w2027-01"]
+        );
     }
 
     #[test]
