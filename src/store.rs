@@ -219,8 +219,8 @@ impl Timelog {
         self.get_time_range(eod - Duration::days(n as i64), eod)
     }
 
-    pub fn get_today_as_string(&self) -> String {
-        Local::now().format("%A, %F (week %W)").to_string()
+    pub fn get_day_as_string(day: &NaiveDate) -> String {
+        day.format("%A, %F (week %W)").to_string()
     }
 
     // get entries for n most recent weeks including week of given day
@@ -233,25 +233,20 @@ impl Timelog {
         self.get_time_range(eow - Duration::weeks(n as i64), eow)
     }
 
-    pub fn get_this_week_as_string(&self) -> String {
-        let now_local = Local::now();
-        let week_begin = now_local
-            .checked_sub_signed(Duration::days(
-                now_local.weekday().num_days_from_monday().into(),
-            ))
-            .unwrap();
-        let week_end = week_begin.checked_add_signed(Duration::days(6)).unwrap();
-        let this_week = if week_begin.month() == now_local.month() {
+    pub fn get_week_as_string(day: &NaiveDate) -> String {
+        let week_begin = *day - Duration::days(day.weekday().num_days_from_monday().into());
+        let week_end = week_begin + Duration::days(6);
+        let this_week = if week_begin.month() == day.month() {
             format!(
                 "{} {}-{}",
-                now_local.format("%B"),
+                day.format("%B"),
                 week_begin.day(),
                 week_end.day()
             )
         } else {
             format!("{}-{}", week_begin.format("%B %e"), week_end.day())
         };
-        format!("{} ({})", now_local.format("%Y, week %W"), this_week)
+        format!("{} ({})", day.format("%Y, week %W"), this_week)
     }
 
     pub fn get_history(entries: &[Entry]) -> Vec<&String> {
@@ -470,6 +465,19 @@ mod tests {
         assert_eq!(entries_w2_2.len(), 13);
         assert_eq!(entries_w2_2[0..6], entries_w1_1[..]);
         assert_eq!(entries_w2_2[6..], entries_w2_1[..]);
+    }
+
+    #[test]
+    fn test_get_day_week_as_string() {
+        let day = NaiveDate::from_ymd_opt(2022, 6, 10).unwrap();
+        assert_eq!(
+            Timelog::get_day_as_string(&day),
+            "Friday, 2022-06-10 (week 23)"
+        );
+        assert_eq!(
+            Timelog::get_week_as_string(&day),
+            "2022, week 23 (June 6-12)"
+        );
     }
 
     #[test]

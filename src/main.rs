@@ -67,7 +67,7 @@ fn show(timelog: &Timelog, mode: &TimeMode, grouping: Grouping, rl_editor: &mut 
     let today = Local::now().date_naive();
     let (period, entries) = match mode {
         TimeMode::Day(1) => (
-            format!("today {}", timelog.get_today_as_string()),
+            format!("today {}", Timelog::get_day_as_string(&today)),
             timelog.get_n_days(&today, 1),
         ),
         TimeMode::Day(n) => (
@@ -75,7 +75,7 @@ fn show(timelog: &Timelog, mode: &TimeMode, grouping: Grouping, rl_editor: &mut 
             timelog.get_n_days(&today, *n),
         ),
         TimeMode::Week(1) => (
-            format!("this week {}", timelog.get_this_week_as_string()),
+            format!("this week {}", Timelog::get_week_as_string(&today)),
             timelog.get_n_weeks(&today, 1),
         ),
         TimeMode::Week(n) => (
