@@ -17,7 +17,7 @@ extern crate chrono;
 
 use std::fmt;
 
-use chrono::{Datelike, Duration, NaiveDateTime};
+use chrono::{Duration, NaiveDateTime};
 
 use crate::store::Entry;
 
@@ -63,7 +63,7 @@ impl Activities {
                 Some(prev_stop_time) => {
                     // continue if not the same day
                     // first entry of every day gets ignored
-                    if prev_stop_time.day() != entry.stop.day() {
+                    if prev_stop_time.date() != entry.stop.date() {
                         prev_stop = Some(entry.stop);
                         continue;
                     }
@@ -272,6 +272,30 @@ Total slacking: 1 h 5 min\n"
 -------
 Total work done: 3 h 0 min
 Total slacking: 0 h 20 min
+"
+        );
+    }
+
+    #[test]
+    fn test_activities_same_day_of_month() {
+        let tl = Timelog::new_from_string(
+            "
+2022-06-10 07:00: arrived
+2022-06-10 08:00: work june
+2022-07-10 07:00: arrived
+2022-07-10 08:00: work july
+",
+        );
+        let a = Activities::new_from_entries(
+            tl.get_n_days(&NaiveDate::from_ymd_opt(2022, 7, 10).unwrap(), 31),
+        );
+        assert_eq!(
+            format!("{}", a),
+            " 1 h  0 min: work june
+ 1 h  0 min: work july
+-------
+Total work done: 2 h 0 min
+Total slacking: 0 h 0 min
 "
         );
     }
