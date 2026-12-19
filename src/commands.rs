@@ -13,6 +13,51 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+use std::fmt;
+
+use strum::VariantArray;
+
+/**
+ * Parse input as the name of an enum variant, or a unique prefix of one
+ *
+ * `what` names the kind of choice in error messages.
+ */
+pub fn parse_choice<T: VariantArray + Copy + fmt::Display>(
+    input: &str,
+    what: &str,
+) -> Result<T, String> {
+    let choices = T::VARIANTS;
+    let names: Vec<String> = choices.iter().map(T::to_string).collect();
+    if input.is_empty() {
+        return Err(format!(
+            "Missing {what}, choose one of: {}",
+            names.join(", ")
+        ));
+    }
+    // an exact match wins over longer choices with the same prefix
+    if let Some(i) = names.iter().position(|n| n == input) {
+        return Ok(choices[i]);
+    }
+    let matches: Vec<usize> = (0..names.len())
+        .filter(|&i| names[i].starts_with(input))
+        .collect();
+    match matches[..] {
+        [i] => Ok(choices[i]),
+        [] => Err(format!(
+            "Unknown {what} '{input}', choose one of: {}",
+            names.join(", ")
+        )),
+        _ => Err(format!(
+            "Ambiguous {what} '{input}', could be: {}",
+            matches
+                .iter()
+                .map(|&i| names[i].as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )),
+    }
+}
+
 #[derive(PartialEq, Debug)]
 pub enum TimeMode {
     Day(u32),
@@ -67,6 +112,53 @@ impl Command {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[derive(strum::VariantArray, strum::Display, Clone, Copy, PartialEq, Debug)]
+    #[strum(serialize_all = "lowercase")]
+    enum Fruit {
+        Apple,
+        Apricot,
+        Banana,
+        Ban,
+    }
+
+    #[test]
+    fn test_parse_choice() {
+        let parse = |input| parse_choice::<Fruit>(input, "fruit");
+
+        // unique
+        assert_eq!(parse("apple"), Ok(Fruit::Apple));
+        assert_eq!(parse("apr"), Ok(Fruit::Apricot));
+        assert_eq!(parse("bana"), Ok(Fruit::Banana));
+        // exact match, even though it is a prefix of another choice
+        assert_eq!(parse("ban"), Ok(Fruit::Ban));
+
+        // ambiguous
+        assert_eq!(
+            parse("ap"),
+            Err("Ambiguous fruit 'ap', could be: apple, apricot".to_string())
+        );
+        assert_eq!(
+            parse("b"),
+            Err("Ambiguous fruit 'b', could be: banana, ban".to_string())
+        );
+
+        // unknown
+        let unknown = |input| {
+            Err(format!(
+                "Unknown fruit '{input}', choose one of: apple, apricot, banana, ban"
+            ))
+        };
+        assert_eq!(parse("cherry"), unknown("cherry"));
+        assert_eq!(parse("apples"), unknown("apples"));
+        assert_eq!(parse("Apple"), unknown("Apple"));
+        assert_eq!(parse(" apple"), unknown(" apple"));
+
+        assert_eq!(
+            parse(""),
+            Err("Missing fruit, choose one of: apple, apricot, banana, ban".to_string())
+        );
+    }
 
     #[test]
     fn test_parse() {

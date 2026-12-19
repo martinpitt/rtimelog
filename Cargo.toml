@@ -14,6 +14,7 @@ name = "rtimelog"
 chrono = "0.4.32"
 dirs = ">= 4, < 8"
 rustyline = ">= 11, < 20"
+strum = { version = ">= 0.26, < 0.29", features = ["derive"] }
 
 [dev-dependencies]
 pretty_assertions = "1"
