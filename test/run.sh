@@ -13,4 +13,4 @@ cargo test --release
 
 # static checks
 cargo fmt --all --check
-cargo clippy --all-features -- -Dwarnings
+cargo clippy --all-targets --all-features -- -Dwarnings
