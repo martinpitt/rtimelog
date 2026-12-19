@@ -1,28 +1,76 @@
 name: release
 on:
+  # build without uploading, to catch breakage before tagging a release
+  push:
+    branches: [main]
+  pull_request:
   release:
     types: [created]
 
 jobs:
-  build-release:
-    name: release ${{ matrix.target }}
-    runs-on: ubuntu-latest
+  build:
+    name: build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
         include:
-          - target: x86_64-pc-windows-gnu
-            archive: zip
           - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
             archive: tar.xz
-          - target: x86_64-apple-darwin
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
             archive: zip
+          - target: x86_64-apple-darwin
+            os: macos-latest
+            archive: zip
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            archive: zip
+    defaults:
+      run:
+        shell: bash
+    env:
+      ARCHIVE: rtimelog_${{ github.event.release.tag_name || 'dev' }}_${{ matrix.target }}.${{ matrix.archive }}
     steps:
       - uses: actions/checkout@v5
-      - name: Compile and release
-        uses: rust-build/rust-build.action@v1.4.5
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # the runner images ship rustup with current stable Rust
+      - run: rustup target add ${{ matrix.target }}
+      - run: cargo build --release --target ${{ matrix.target }}
+      - name: Archive
+        working-directory: target/${{ matrix.target }}/release
+        run: |
+          case "$RUNNER_OS" in
+            Linux) tar cJf "$GITHUB_WORKSPACE/$ARCHIVE" rtimelog ;;
+            macOS) zip "$GITHUB_WORKSPACE/$ARCHIVE" rtimelog ;;
+            Windows) 7z a "$GITHUB_WORKSPACE/$ARCHIVE" rtimelog.exe ;;
+          esac
+      - uses: actions/upload-artifact@v7
         with:
-          RUSTTARGET: ${{ matrix.target }}
-          ARCHIVE_TYPES: ${{ matrix.archive }}
+          path: ${{ env.ARCHIVE }}
+          archive: false
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Upload to release
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          for f in *; do sha256sum "$f" > "$f.sha256sum"; done
+          gh release upload --repo "$GITHUB_REPOSITORY" "$TAG" *
