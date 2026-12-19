@@ -220,7 +220,7 @@ impl Timelog {
     }
 
     pub fn get_day_as_string(day: &NaiveDate) -> String {
-        day.format("%A, %F (week %W)").to_string()
+        day.format("%A, %F (week %-V)").to_string()
     }
 
     // get entries for n most recent weeks including week of given day
@@ -246,7 +246,8 @@ impl Timelog {
         } else {
             format!("{}-{}", week_begin.format("%B %e"), week_end.day())
         };
-        format!("{} ({})", day.format("%Y, week %W"), this_week)
+        // ISO year and week, like the Monday to Sunday range of get_n_weeks()
+        format!("{} ({})", day.format("%G, week %-V"), this_week)
     }
 
     pub fn get_history(entries: &[Entry]) -> Vec<&String> {
@@ -477,6 +478,35 @@ mod tests {
         assert_eq!(
             Timelog::get_week_as_string(&day),
             "2022, week 23 (June 6-12)"
+        );
+
+        // ISO weeks start on Monday; week 1 is the one with the first Thursday of the year
+        let day = |y, m, d| NaiveDate::from_ymd_opt(y, m, d).unwrap();
+        assert_eq!(
+            Timelog::get_day_as_string(&day(2026, 12, 19)),
+            "Saturday, 2026-12-19 (week 51)"
+        );
+        assert_eq!(
+            Timelog::get_week_as_string(&day(2026, 12, 19)),
+            "2026, week 51 (December 14-20)"
+        );
+        // the last week of 2026 ends in 2027
+        assert_eq!(
+            Timelog::get_day_as_string(&day(2027, 1, 3)),
+            "Sunday, 2027-01-03 (week 53)"
+        );
+        assert_eq!(
+            Timelog::get_day_as_string(&day(2027, 1, 4)),
+            "Monday, 2027-01-04 (week 1)"
+        );
+        assert_eq!(
+            Timelog::get_week_as_string(&day(2027, 1, 4)),
+            "2027, week 1 (January 4-10)"
+        );
+        // the first week of 2026 starts in 2025
+        assert_eq!(
+            Timelog::get_day_as_string(&day(2025, 12, 29)),
+            "Monday, 2025-12-29 (week 1)"
         );
     }
 
