@@ -22,6 +22,7 @@ use std::process;
 use chrono::prelude::*;
 use rustyline::{error::ReadlineError, DefaultEditor};
 
+use rtimelog::activity::{Activities, Grouping};
 use rtimelog::commands::{Command, TimeMode};
 use rtimelog::store::Timelog;
 
@@ -81,7 +82,7 @@ fn show(timelog: &Timelog, mode: &TimeMode, rl_editor: &mut DefaultEditor) {
         }
     };
 
-    let a = rtimelog::activity::Activities::new_from_entries(entries);
+    let a = Activities::new_from_entries(entries, Grouping::Grouped);
     println!("{a}");
 
     rl_editor.clear_history().unwrap();
